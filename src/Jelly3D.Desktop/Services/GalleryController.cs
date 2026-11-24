@@ -51,6 +51,7 @@ namespace Jelly3D.Desktop.Services
 
         readonly List<GalleryEntry> _entries = new();
         CancellationTokenSource _listCts = new();
+        CancellationTokenSource _showCts = new();
         CancellationTokenSource _bgCts = new();
 
         public int Count => _entries.Count;
@@ -98,8 +99,8 @@ namespace Jelly3D.Desktop.Services
             }
         }
 
-        public void Prev() { if (_entries.Count > 1) _ = ShowAsync(PreloadPlanner.Wrap(ShownIndex - 1, _entries.Count), -1); }
-        public void Next() { if (_entries.Count > 1) _ = ShowAsync(PreloadPlanner.Wrap(ShownIndex + 1, _entries.Count), 1); }
+        public void Prev(int kickDir = -1) { if (_entries.Count > 1) _ = ShowAsync(PreloadPlanner.Wrap(ShownIndex - 1, _entries.Count), kickDir); }
+        public void Next(int kickDir = 1) { if (_entries.Count > 1) _ = ShowAsync(PreloadPlanner.Wrap(ShownIndex + 1, _entries.Count), kickDir); }
 
         public DepthState StateOf(int index) =>
             index >= 0 && index < _entries.Count ? _entries[index].State : DepthState.Pending;
@@ -109,7 +110,11 @@ namespace Jelly3D.Desktop.Services
             if (index < 0 || index >= _entries.Count) return;
             ShownIndex = index;
             var entry = _entries[index];
-            var ct = _listCts.Token;
+
+            // 取消上一张尚未完成的切换任务，防止快速连切时后台堆积卡死
+            try { _showCts.Cancel(); _showCts.Dispose(); } catch { }
+            _showCts = CancellationTokenSource.CreateLinkedTokenSource(_listCts.Token);
+            var ct = _showCts.Token;
 
             try
             {
@@ -210,13 +215,57 @@ namespace Jelly3D.Desktop.Services
         {
             var e = Current;
             if (e == null) return;
-            e.Item.Rotation = newRotation;
-            e.CacheKey = e.Item.FilePath != null ? DepthCache.KeyFor(e.Item.FilePath, newRotation) : null;
-            e.DisposeImages();
-            e.RawDepth = null;
-            e.ProcessedDepth = null;
-            e.State = DepthState.Pending;
-            await ShowAsync(ShownIndex, 0);
+            var ct = _listCts.Token;
+
+            try
+            {
+                e.Item.Rotation = newRotation;
+                var newKey = e.Item.FilePath != null ? DepthCache.KeyFor(e.Item.FilePath, newRotation) : null;
+
+                // 先在后台解码并生成新纹理，绝不提前 Dispose 正在渲染的旧纹理（避免渲染线程访问已释放 SKImage 闪退）
+                var newDecoded = await Task.Run(() =>
+                {
+                    DecodedImage raw;
+                    if (e.Item.RawImage != null)
+                        raw = e.Item.RawImage;
+                    else if (e.Item.FilePath != null)
+                        raw = _decoder.Decode(e.Item.FilePath, MaxImageSize);
+                    else
+                        throw new InvalidOperationException("No image source");
+                    return raw.ApplyOrientation(newRotation);
+                }, ct);
+
+                if (ct.IsCancellationRequested || Current != e) return;
+
+                var newColor = ParallaxShader.FromDecoded(newDecoded);
+                var oldColor = e.ColorImage;
+                var oldDepth = e.DepthImage;
+
+                e.CacheKey = newKey;
+                e.Decoded = newDecoded;
+                e.ColorImage = newColor;
+                e.RawDepth = null;
+                e.ProcessedDepth = null;
+                e.DepthImage = null;
+                e.State = DepthState.Pending;
+
+                // 先通知 UI 切换到新图，再延迟释放旧纹理
+                await Dispatcher.UIThread.InvokeAsync(() => CurrentChanged?.Invoke(e, 0));
+                _ = Task.Delay(250).ContinueWith(_ =>
+                {
+                    try { oldColor?.Dispose(); oldDepth?.Dispose(); } catch { }
+                });
+
+                await EnsureDepthAsync(e, ct, urgent: true);
+                if (ct.IsCancellationRequested || Current != e) return;
+                if (e.State == DepthState.Ready && e.DepthImage != null)
+                    Dispatcher.UIThread.Post(() => CurrentDepthReady?.Invoke(e));
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                AppLog.Error($"旋转图片失败：{ex}");
+            }
         }
 
         public async Task LoadCustomDepthAsync(string depthFile)
@@ -250,7 +299,7 @@ namespace Jelly3D.Desktop.Services
             var keep = new HashSet<int>(wanted);
             for (int i = 0; i < _entries.Count; i++)
             {
-                if (!keep.Contains(i) && _entries[i].ColorImage != null)
+                if (i != ShownIndex && !keep.Contains(i) && _entries[i].ColorImage != null)
                     _entries[i].DisposeImages();
             }
         }
@@ -283,9 +332,11 @@ namespace Jelly3D.Desktop.Services
 
         void CancelAll()
         {
+            try { _showCts.Cancel(); _showCts.Dispose(); } catch { }
             try { _listCts.Cancel(); _listCts.Dispose(); } catch { }
             try { _bgCts.Cancel(); _bgCts.Dispose(); } catch { }
             _listCts = new CancellationTokenSource();
+            _showCts = new CancellationTokenSource();
             _bgCts = new CancellationTokenSource();
         }
 

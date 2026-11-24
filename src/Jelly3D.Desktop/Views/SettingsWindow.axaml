@@ -2,83 +2,334 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Jelly3D.Desktop.Views.SettingsWindow"
         Title="Jelly3D · 设置"
-        Width="440" Height="560"
+        Width="780" Height="560"
+        MinWidth="680" MinHeight="480"
         WindowStartupLocation="CenterOwner"
-        Background="#FF16181F">
-  <TabControl Margin="10">
-    <TabItem Header="3D 视差">
-      <ScrollViewer Padding="8">
-        <StackPanel Spacing="10">
-          <TextBlock Text="深度预设" Foreground="#A0A8BE" FontSize="12" />
-          <ComboBox x:Name="DepthPresetBox" HorizontalAlignment="Stretch" />
+        Background="#FF11131A"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="38">
 
-          <TextBlock x:Name="StrengthLabel" Text="视差强度" FontSize="12" />
-          <Slider x:Name="StrengthSlider" Minimum="0" Maximum="0.16" TickFrequency="0.005" />
+  <Window.Styles>
+    <!-- 侧边栏导航按钮 -->
+    <Style Selector="Button.nav">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Left" />
+      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#A4AEC4" />
+      <Setter Property="FontSize" Value="13.5" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button.nav:pointerover">
+      <Setter Property="Background" Value="#18FFFFFF" />
+      <Setter Property="Foreground" Value="#F0F4FC" />
+    </Style>
+    <Style Selector="Button.nav.active">
+      <Setter Property="Background" Value="#263B82F6" />
+      <Setter Property="Foreground" Value="#FF60A5FA" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
 
-          <TextBlock x:Name="ZoomLabel" Text="推拉深度" FontSize="12" />
-          <Slider x:Name="ZoomSlider" Minimum="0" Maximum="0.35" TickFrequency="0.01" />
+    <!-- 预设胶囊按钮 -->
+    <Style Selector="Button.pill">
+      <Setter Property="Padding" Value="14,8" />
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="#FF1D2230" />
+      <Setter Property="Foreground" Value="#C8D1E4" />
+      <Setter Property="BorderBrush" Value="#26FFFFFF" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.pill:pointerover">
+      <Setter Property="Background" Value="#FF272E40" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.pill.selected">
+      <Setter Property="Background" Value="#FF2563EB" />
+      <Setter Property="BorderBrush" Value="#FF60A5FA" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
 
-          <TextBlock x:Name="FocusLabel" Text="焦点平面" FontSize="12" />
-          <Slider x:Name="FocusSlider" Minimum="0" Maximum="1" TickFrequency="0.02" />
+    <!-- 卡片容器 -->
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="#FF181C26" />
+      <Setter Property="BorderBrush" Value="#1EFFFFFF" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="16,14" />
+    </Style>
 
-          <TextBlock x:Name="ContrastLabel" Text="深度对比度" FontSize="12" />
-          <Slider x:Name="ContrastSlider" Minimum="0" Maximum="1" TickFrequency="0.05" />
+    <!-- 小节标题 -->
+    <Style Selector="TextBlock.section">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="#7D88A3" />
+      <Setter Property="Margin" Value="2,0,0,6" />
+    </Style>
 
-          <TextBlock x:Name="BlurLabel" Text="深度柔化" FontSize="12" />
-          <Slider x:Name="BlurSlider" Minimum="0" Maximum="24" TickFrequency="1" />
+    <!-- 数值徽章 -->
+    <Style Selector="Border.val">
+      <Setter Property="Background" Value="#FF232838" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="MinWidth" Value="48" />
+    </Style>
+  </Window.Styles>
 
-          <CheckBox x:Name="InvertCheck" Content="反转深度" />
-          <CheckBox x:Name="AutoCheck" Content="视角自动环绕" />
-          <CheckBox x:Name="FlatCheck" Content="关闭 3D（只看原图）" />
-          <CheckBox x:Name="ShowDepthCheck" Content="显示深度图" />
+  <Grid x:Name="RootDragGrid" ColumnDefinitions="200,*">
+    <!-- 顶部透明拖动条（覆盖标题栏区域，方便随处拖动） -->
+    <Border x:Name="DragTitleBar" Grid.ColumnSpan="2" Height="38" VerticalAlignment="Top" Background="Transparent" ZIndex="10" />
+
+    <!-- 左侧导航栏 -->
+    <Border x:Name="SidebarBorder" Background="#FF0D0F15" BorderBrush="#1AFFFFFF" BorderThickness="0,0,1,0" Padding="14,42,14,16">
+      <Grid RowDefinitions="Auto,*,Auto">
+        <StackPanel Spacing="2" Margin="6,0,0,18">
+          <TextBlock Text="Jelly3D" FontSize="20" FontWeight="Bold" Foreground="#F4F7FF" />
+          <TextBlock Text="Windows 原生桌面版" FontSize="11.5" Foreground="#6C768F" />
         </StackPanel>
-      </ScrollViewer>
-    </TabItem>
 
-    <TabItem Header="动画 / 幻灯片">
-      <ScrollViewer Padding="8">
-        <StackPanel Spacing="10">
-          <TextBlock Text="切图果冻预设" Foreground="#A0A8BE" FontSize="12" />
-          <ComboBox x:Name="AnimPresetBox" HorizontalAlignment="Stretch" />
-
-          <TextBlock x:Name="JellyLabel" Text="果冻幅度" FontSize="12" />
-          <Slider x:Name="JellySlider" Minimum="0" Maximum="1.5" />
-
-          <TextBlock x:Name="SmoothLabel" Text="视角跟随速度" FontSize="12" />
-          <Slider x:Name="SmoothSlider" Minimum="0.02" Maximum="0.35" />
-
-          <Separator Margin="0,6" />
-          <TextBlock x:Name="SlideLabel" Text="幻灯片间隔（秒）" FontSize="12" />
-          <Slider x:Name="SlideSlider" Minimum="0.1" Maximum="30" />
-          <CheckBox x:Name="SlideRandomCheck" Content="随机播放" />
-          <CheckBox x:Name="SlideLoopCheck" Content="循环播放" />
-          <CheckBox x:Name="SlideTransCheck" Content="切换时播放果冻弹跳" />
+        <StackPanel Grid.Row="1" Spacing="4">
+          <Button x:Name="Nav3D" Classes="nav active" Content="✦   3D 视差效果" />
+          <Button x:Name="NavAnim" Classes="nav" Content="〰   动画与幻灯片" />
+          <Button x:Name="NavGeneral" Classes="nav" Content="⚙   常规与性能" />
+          <Button x:Name="NavAbout" Classes="nav" Content="⌨   快捷键与关于" />
         </StackPanel>
-      </ScrollViewer>
-    </TabItem>
 
-    <TabItem Header="常规 / 性能">
-      <ScrollViewer Padding="8">
-        <StackPanel Spacing="10">
-          <TextBlock Text="语言" Foreground="#A0A8BE" FontSize="12" />
-          <ComboBox x:Name="LangBox" HorizontalAlignment="Stretch" />
+        <Border Grid.Row="2" Background="#FF151924" CornerRadius="10" Padding="10,8" BorderBrush="#18FFFFFF" BorderThickness="1">
+          <StackPanel Spacing="2">
+            <TextBlock Text="推理引擎" FontSize="10.5" Foreground="#6C768F" />
+            <TextBlock x:Name="SidebarAiBadge" Text="DirectML GPU" FontSize="12" FontWeight="SemiBold" Foreground="#FF34D399" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
 
-          <CheckBox x:Name="TopmostCheck" Content="窗口置顶" />
-          <CheckBox x:Name="RestoreCheck" Content="启动时恢复上次图片" />
-          <CheckBox x:Name="BgAllCheck" Content="后台预处理整个文件夹深度" />
+    <!-- 右侧内容区 -->
+    <ScrollViewer Grid.Column="1"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto"
+                  AllowAutoHide="False">
+      <Grid Margin="24,44,24,48">
+        <!-- 页面 1：3D 视差 -->
+        <StackPanel x:Name="Page3D" Spacing="14" IsVisible="True">
+          <TextBlock Text="3D 视差效果" FontSize="20" FontWeight="SemiBold" Foreground="#F4F7FF" Margin="0,0,0,4" />
 
-          <TextBlock Text="AI 后台速度（1 省电 / 2 均衡 / 3 最快）" FontSize="12" />
-          <Slider x:Name="AiSpeedSlider" Minimum="1" Maximum="3" IsSnapToTickEnabled="True" TickFrequency="1" />
+          <Border Classes="card">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="section" Text="深度预设" />
+              <WrapPanel x:Name="DepthPresetPanel" Orientation="Horizontal" />
+            </StackPanel>
+          </Border>
 
-          <Separator Margin="0,6" />
-          <TextBlock x:Name="CacheInfoText" Text="磁盘深度缓存：计算中..." Foreground="#A0A8BE" FontSize="12" />
-          <Button x:Name="ClearCacheBtn" Content="清除深度缓存" HorizontalAlignment="Left" />
+          <Border Classes="card">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="section" Text="视差参数（实时预览 · 随窗口自动 2~3 列排布）" />
+              <UniformGrid x:Name="ParallaxSliderGrid" Columns="2">
+                <Border Background="#FF131722" CornerRadius="10" Padding="12,10" Margin="0,0,10,10" BorderBrush="#14FFFFFF" BorderThickness="1">
+                  <StackPanel Spacing="4">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="视差强度" Foreground="#DCE3F2" FontSize="12.5" VerticalAlignment="Center" />
+                      <Border Grid.Column="1" Classes="val"><TextBlock x:Name="StrengthVal" Foreground="#93C5FD" FontSize="11.5" HorizontalAlignment="Center" /></Border>
+                    </Grid>
+                    <Slider x:Name="StrengthSlider" Minimum="0" Maximum="0.16" TickFrequency="0.005" />
+                  </StackPanel>
+                </Border>
 
-          <Separator Margin="0,6" />
-          <TextBlock x:Name="AboutText" Text="Jelly3D Native · Avalonia + SkiaSharp + ONNX DirectML"
-                     Foreground="#8A93AA" FontSize="12" TextWrapping="Wrap" />
+                <Border Background="#FF131722" CornerRadius="10" Padding="12,10" Margin="0,0,10,10" BorderBrush="#14FFFFFF" BorderThickness="1">
+                  <StackPanel Spacing="4">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="推拉深度" Foreground="#DCE3F2" FontSize="12.5" VerticalAlignment="Center" />
+                      <Border Grid.Column="1" Classes="val"><TextBlock x:Name="ZoomVal" Foreground="#93C5FD" FontSize="11.5" HorizontalAlignment="Center" /></Border>
+                    </Grid>
+                    <Slider x:Name="ZoomSlider" Minimum="0" Maximum="0.35" TickFrequency="0.01" />
+                  </StackPanel>
+                </Border>
+
+                <Border Background="#FF131722" CornerRadius="10" Padding="12,10" Margin="0,0,10,10" BorderBrush="#14FFFFFF" BorderThickness="1">
+                  <StackPanel Spacing="4">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="焦点平面" Foreground="#DCE3F2" FontSize="12.5" VerticalAlignment="Center" />
+                      <Border Grid.Column="1" Classes="val"><TextBlock x:Name="FocusVal" Foreground="#93C5FD" FontSize="11.5" HorizontalAlignment="Center" /></Border>
+                    </Grid>
+                    <Slider x:Name="FocusSlider" Minimum="0" Maximum="1" TickFrequency="0.02" />
+                  </StackPanel>
+                </Border>
+
+                <Border Background="#FF131722" CornerRadius="10" Padding="12,10" Margin="0,0,10,10" BorderBrush="#14FFFFFF" BorderThickness="1">
+                  <StackPanel Spacing="4">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="深度对比度" Foreground="#DCE3F2" FontSize="12.5" VerticalAlignment="Center" />
+                      <Border Grid.Column="1" Classes="val"><TextBlock x:Name="ContrastVal" Foreground="#93C5FD" FontSize="11.5" HorizontalAlignment="Center" /></Border>
+                    </Grid>
+                    <Slider x:Name="ContrastSlider" Minimum="0" Maximum="1" TickFrequency="0.05" />
+                  </StackPanel>
+                </Border>
+
+                <Border Background="#FF131722" CornerRadius="10" Padding="12,10" Margin="0,0,10,10" BorderBrush="#14FFFFFF" BorderThickness="1">
+                  <StackPanel Spacing="4">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="边缘柔化" Foreground="#DCE3F2" FontSize="12.5" VerticalAlignment="Center" />
+                      <Border Grid.Column="1" Classes="val"><TextBlock x:Name="BlurVal" Foreground="#93C5FD" FontSize="11.5" HorizontalAlignment="Center" /></Border>
+                    </Grid>
+                    <Slider x:Name="BlurSlider" Minimum="0" Maximum="24" TickFrequency="1" />
+                  </StackPanel>
+                </Border>
+              </UniformGrid>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="section" Text="显示选项" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="视角自动环绕" Foreground="#DCE3F2" VerticalAlignment="Center" />
+                <ToggleSwitch x:Name="AutoToggle" Grid.Column="1" OnContent="" OffContent="" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="反转深度方向" Foreground="#DCE3F2" VerticalAlignment="Center" />
+                <ToggleSwitch x:Name="InvertToggle" Grid.Column="1" OnContent="" OffContent="" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="关闭 3D（仅显示 2D 原图）" Foreground="#DCE3F2" VerticalAlignment="Center" />
+                <ToggleSwitch x:Name="FlatToggle" Grid.Column="1" OnContent="" OffContent="" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="调试：显示深度图" Foreground="#DCE3F2" VerticalAlignment="Center" />
+                <ToggleSwitch x:Name="ShowDepthToggle" Grid.Column="1" OnContent="" OffContent="" />
+              </Grid>
+            </StackPanel>
+          </Border>
         </StackPanel>
-      </ScrollViewer>
-    </TabItem>
-  </TabControl>
+
+        <!-- 页面 2：动画与幻灯片 -->
+        <StackPanel x:Name="PageAnim" Spacing="14" IsVisible="False">
+          <TextBlock Text="动画与幻灯片" FontSize="20" FontWeight="SemiBold" Foreground="#F4F7FF" Margin="0,0,0,4" />
+
+          <Border Classes="card">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="section" Text="切图果冻风格" />
+              <WrapPanel x:Name="AnimPresetPanel" Orientation="Horizontal" />
+
+              <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+                <TextBlock Text="果冻弹跳幅度" Foreground="#DCE3F2" VerticalAlignment="Center" />
+                <Border Grid.Column="1" Classes="val"><TextBlock x:Name="JellyVal" Foreground="#93C5FD" FontSize="12" HorizontalAlignment="Center" /></Border>
+              </Grid>
+              <Slider x:Name="JellySlider" Minimum="0" Maximum="1.5" Margin="0,-6,0,2" />
+
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="鼠标跟随平滑度" Foreground="#DCE3F2" VerticalAlignment="Center" />
+                <Border Grid.Column="1" Classes="val"><TextBlock x:Name="SmoothVal" Foreground="#93C5FD" FontSize="12" HorizontalAlignment="Center" /></Border>
+              </Grid>
+              <Slider x:Name="SmoothSlider" Minimum="0.02" Maximum="0.35" Margin="0,-6,0,0" />
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="section" Text="幻灯片（相框模式 · Space 开关）" />
+
+              <WrapPanel x:Name="SlideSpeedPanel" Orientation="Horizontal" />
+
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="自定义间隔（秒）" Foreground="#DCE3F2" VerticalAlignment="Center" />
+                <Border Grid.Column="1" Classes="val"><TextBlock x:Name="SlideVal" Foreground="#93C5FD" FontSize="12" HorizontalAlignment="Center" /></Border>
+              </Grid>
+              <Slider x:Name="SlideSlider" Minimum="0.1" Maximum="30" Margin="0,-6,0,2" />
+
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="随机播放" Foreground="#DCE3F2" VerticalAlignment="Center" />
+                <ToggleSwitch x:Name="SlideRandomToggle" Grid.Column="1" OnContent="" OffContent="" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="循环播放" Foreground="#DCE3F2" VerticalAlignment="Center" />
+                <ToggleSwitch x:Name="SlideLoopToggle" Grid.Column="1" OnContent="" OffContent="" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="切换时播放果冻动画" Foreground="#DCE3F2" VerticalAlignment="Center" />
+                <ToggleSwitch x:Name="SlideTransToggle" Grid.Column="1" OnContent="" OffContent="" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="超速连播时自动环绕视角" Foreground="#DCE3F2" VerticalAlignment="Center" />
+                <ToggleSwitch x:Name="SlideOrbitToggle" Grid.Column="1" OnContent="" OffContent="" />
+              </Grid>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- 页面 3：常规与性能 -->
+        <StackPanel x:Name="PageGeneral" Spacing="14" IsVisible="False">
+          <TextBlock Text="常规与性能" FontSize="20" FontWeight="SemiBold" Foreground="#F4F7FF" Margin="0,0,0,4" />
+
+          <Border Classes="card">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="section" Text="窗口与界面" />
+              <Grid ColumnDefinitions="*,200">
+                <TextBlock Text="界面语言" Foreground="#DCE3F2" VerticalAlignment="Center" />
+                <ComboBox x:Name="LangBox" Grid.Column="1" HorizontalAlignment="Stretch" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="浮窗始终置顶" Foreground="#DCE3F2" VerticalAlignment="Center" />
+                <ToggleSwitch x:Name="TopmostToggle" Grid.Column="1" OnContent="" OffContent="" />
+              </Grid>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="启动时恢复上次浏览的图片" Foreground="#DCE3F2" VerticalAlignment="Center" />
+                <ToggleSwitch x:Name="RestoreToggle" Grid.Column="1" OnContent="" OffContent="" />
+              </Grid>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="section" Text="AI 深度计算与缓存" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="后台自动预处理整个文件夹" Foreground="#DCE3F2" VerticalAlignment="Center" />
+                <ToggleSwitch x:Name="BgAllToggle" Grid.Column="1" OnContent="" OffContent="" />
+              </Grid>
+
+              <TextBlock Text="后台计算速度" Foreground="#DCE3F2" FontSize="13" Margin="0,4,0,0" />
+              <StackPanel x:Name="AiSpeedPanel" Orientation="Horizontal" Spacing="8" />
+
+              <Border Background="#FF12151E" CornerRadius="8" Padding="12,10" Margin="0,4,0,0">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel Spacing="2">
+                    <TextBlock x:Name="CacheSizeText" Text="深度缓存：0.0 MB" Foreground="#DCE3F2" FontSize="13" FontWeight="Medium" />
+                    <TextBlock x:Name="CachePathText" Foreground="#6C768F" FontSize="11" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <Button x:Name="ClearCacheBtn" Grid.Column="1" Content="清除缓存" Classes="pill" VerticalAlignment="Center" />
+                </Grid>
+              </Border>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- 页面 4：快捷键与关于 -->
+        <StackPanel x:Name="PageAbout" Spacing="14" IsVisible="False">
+          <TextBlock Text="快捷键与关于" FontSize="20" FontWeight="SemiBold" Foreground="#F4F7FF" Margin="0,0,0,4" />
+
+          <Border Classes="card">
+            <StackPanel Spacing="10">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="section" Text="自定义快捷键（点击按钮后按新键设置，点 ✕ 删除）" VerticalAlignment="Center" />
+                <Button x:Name="ResetShortcutsBtn" Grid.Column="1" Classes="pill" Content="恢复默认" Padding="12,5" MinHeight="28" FontSize="12" />
+              </Grid>
+              <StackPanel x:Name="ShortcutListPanel" Spacing="6" />
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="section" Text="关于 Jelly3D" />
+              <TextBlock Text="Jelly3D · Windows 原生版" FontSize="15" FontWeight="SemiBold" Foreground="#F4F7FF" />
+              <TextBlock x:Name="AboutDetailText" Foreground="#98A4BE" FontSize="12.5" TextWrapping="Wrap" LineHeight="20" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+  </Grid>
 </Window>

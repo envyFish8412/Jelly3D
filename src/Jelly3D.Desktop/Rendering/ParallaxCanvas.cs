@@ -129,64 +129,75 @@ namespace Jelly3D.Desktop.Rendering
 
             public void Render(ImmediateDrawingContext context)
             {
-                var leaseFeature = context.TryGetFeature<ISkiaSharpApiLeaseFeature>();
-                if (leaseFeature == null) return;
-                using var lease = leaseFeature.Lease();
-                var canvas = lease.SkCanvas;
-                var effect = ParallaxShader.Effect;
-
-                var (gpuImg, gpuDepth) = _gpuCache.Resolve(lease.GrContext, _img, _depth);
-
-                float w = (float)_dst.Width;
-                float h = (float)_dst.Height;
-                if (w < 1 || h < 1) return;
-
-                canvas.Save();
-                canvas.Translate((float)_dst.X, (float)_dst.Y);
-                canvas.ClipRect(new SKRect(0, 0, w, h));
-
-                if (MathF.Abs(_q) > 1e-4f)
+                try
                 {
-                    float sx = 1f + _q;
-                    float sy = 1f - _q;
-                    canvas.Translate(w * 0.5f, h * 0.5f);
-                    canvas.Scale(sx, sy);
-                    canvas.Translate(-w * 0.5f, -h * 0.5f);
-                }
+                    if (_img == null || _img.Handle == IntPtr.Zero) return;
+                    var leaseFeature = context.TryGetFeature<ISkiaSharpApiLeaseFeature>();
+                    if (leaseFeature == null) return;
+                    using var lease = leaseFeature.Lease();
+                    var canvas = lease.SkCanvas;
+                    var effect = ParallaxShader.Effect;
 
-                if (effect == null)
-                {
-                    using var fallbackPaint = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
-                    canvas.DrawImage(gpuImg, new SKRect(0, 0, w, h), fallbackPaint);
+                    var depthSrc = (_depth != null && _depth.Handle != IntPtr.Zero) ? _depth : FlatDepth;
+                    var (gpuImg, gpuDepth) = _gpuCache.Resolve(lease.GrContext, _img, depthSrc);
+                    if (gpuImg == null || gpuImg.Handle == IntPtr.Zero) return;
+                    if (gpuDepth == null || gpuDepth.Handle == IntPtr.Zero) gpuDepth = FlatDepth;
+
+                    float w = (float)_dst.Width;
+                    float h = (float)_dst.Height;
+                    if (w < 1 || h < 1) return;
+
+                    canvas.Save();
+                    canvas.Translate((float)_dst.X, (float)_dst.Y);
+                    canvas.ClipRect(new SKRect(0, 0, w, h));
+
+                    if (MathF.Abs(_q) > 1e-4f)
+                    {
+                        float sx = 1f + _q;
+                        float sy = 1f - _q;
+                        canvas.Translate(w * 0.5f, h * 0.5f);
+                        canvas.Scale(sx, sy);
+                        canvas.Translate(-w * 0.5f, -h * 0.5f);
+                    }
+
+                    if (effect == null)
+                    {
+                        using var fallbackPaint = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
+                        canvas.DrawImage(gpuImg, new SKRect(0, 0, w, h), fallbackPaint);
+                        canvas.Restore();
+                        return;
+                    }
+
+                    using var imgShader = gpuImg.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp);
+                    using var depthShader = gpuDepth.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp);
+
+                    var uniforms = new SKRuntimeEffectUniforms(effect)
+                    {
+                        ["uSize"] = new[] { w, h },
+                        ["uImgSize"] = new[] { (float)gpuImg.Width, (float)gpuImg.Height },
+                        ["uDepthSize"] = new[] { (float)gpuDepth.Width, (float)gpuDepth.Height },
+                        ["uOff"] = new[] { _off.X, _off.Y },
+                        ["uFocus"] = _focus,
+                        ["uInv"] = _inv,
+                        ["uShow"] = _show,
+                        ["uPad"] = _pad,
+                        ["uZoom"] = _zoom,
+                    };
+                    var children = new SKRuntimeEffectChildren(effect)
+                    {
+                        ["uImage"] = imgShader,
+                        ["uDepth"] = depthShader,
+                    };
+
+                    using var shader = effect.ToShader(false, uniforms, children);
+                    using var paint = new SKPaint { Shader = shader, IsAntialias = true, IsDither = false };
+                    canvas.DrawRect(0, 0, w, h, paint);
                     canvas.Restore();
-                    return;
                 }
-
-                using var imgShader = gpuImg.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp);
-                using var depthShader = gpuDepth.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp);
-
-                var uniforms = new SKRuntimeEffectUniforms(effect)
+                catch (Exception ex)
                 {
-                    ["uSize"] = new[] { w, h },
-                    ["uImgSize"] = new[] { (float)gpuImg.Width, (float)gpuImg.Height },
-                    ["uDepthSize"] = new[] { (float)gpuDepth.Width, (float)gpuDepth.Height },
-                    ["uOff"] = new[] { _off.X, _off.Y },
-                    ["uFocus"] = _focus,
-                    ["uInv"] = _inv,
-                    ["uShow"] = _show,
-                    ["uPad"] = _pad,
-                    ["uZoom"] = _zoom,
-                };
-                var children = new SKRuntimeEffectChildren(effect)
-                {
-                    ["uImage"] = imgShader,
-                    ["uDepth"] = depthShader,
-                };
-
-                using var shader = effect.ToShader(false, uniforms, children);
-                using var paint = new SKPaint { Shader = shader, IsAntialias = true, IsDither = false };
-                canvas.DrawRect(0, 0, w, h, paint);
-                canvas.Restore();
+                    AppLog.Warn("渲染帧异常已忽略：" + ex.Message);
+                }
             }
         }
     }

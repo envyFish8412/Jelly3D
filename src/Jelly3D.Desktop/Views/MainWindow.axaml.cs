@@ -30,6 +30,7 @@ namespace Jelly3D.Desktop.Views
 
         public AppSettings Settings { get; }
         public GalleryController Gallery { get; }
+        public ThumbnailService Thumbnails { get; }
         public OnnxDepthEstimator Estimator => _estimator;
         public DepthCache Cache => _cache;
         public AlbumStore Albums => _albums;
@@ -42,9 +43,7 @@ namespace Jelly3D.Desktop.Views
 
         bool _running = true;
         double _lastTickSec;
-        int _fpsFrames;
         double _fpsWindowStart;
-        bool _loggedFps;
         float _blend = 1f;
         bool _blendFading;
         bool _isFullscreen;
@@ -56,6 +55,12 @@ namespace Jelly3D.Desktop.Views
         bool _slidePlaying;
         float _slideElapsed;
         double _toastUntil;
+
+        // 长按方向键 0.1s 极速连切状态
+        int _holdDir;          // -1 上一张, +1 下一张, 0 无
+        Key _holdKey;
+        float _holdElapsed;
+        bool _holdBurst;
 
         Vector2 _lastOff;
         float _lastZoom, _lastPad, _lastFocus, _lastQ;
@@ -80,6 +85,7 @@ namespace Jelly3D.Desktop.Views
             _estimator.Paused = () => _isDragging;
             Topmost = Settings.topmost;
 
+            Thumbnails = new ThumbnailService(_decoder, _cache);
             Gallery = new GalleryController(_decoder, _estimator, _cache, _albums, () => Settings);
             Gallery.CurrentChanged += OnCurrentChanged;
             Gallery.CurrentDepthReady += OnCurrentDepthReady;
@@ -104,8 +110,19 @@ namespace Jelly3D.Desktop.Views
                 WindowStartupLocation = WindowStartupLocation.CenterScreen;
             }
 
+            Program.OnGlobalError = msg => Dispatcher.UIThread.Post(() => ShowToast($"操作异常：{msg}", 2.5));
             Opened += OnWindowOpened;
             Closing += OnWindowClosing;
+        }
+
+        async void SafeRun(Func<Task> action, string label = null)
+        {
+            try { await action(); }
+            catch (Exception ex)
+            {
+                AppLog.Error($"{label ?? "操作"}失败：{ex}");
+                ShowToast($"{label ?? "操作"}失败：{ex.Message}", 2.5);
+            }
         }
 
         IntPtr Hwnd => TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
@@ -140,6 +157,8 @@ namespace Jelly3D.Desktop.Views
             PointerWheelChanged += OnPointerWheelChanged;
             DoubleTapped += (_, _) => ToggleFullscreen();
             KeyDown += OnKeyDown;
+            KeyUp += OnKeyUp;
+            Deactivated += (_, _) => { _holdDir = 0; _holdBurst = false; };
 
             AddHandler(DragDrop.DragOverEvent, (_, e) =>
             {
@@ -195,6 +214,7 @@ namespace Jelly3D.Desktop.Views
             _settingsWin?.Close();
             _galleryWin?.Close();
             Gallery.Dispose();
+            Thumbnails.Dispose();
             _estimator.Dispose();
         }
 
@@ -389,6 +409,7 @@ namespace Jelly3D.Desktop.Views
 
             if (!HasImage) return false;
 
+            UpdateHoldSwitch(dt);
             UpdateSlideshow(dt);
 
             if (_blendFading)
@@ -541,35 +562,120 @@ namespace Jelly3D.Desktop.Views
             _dirty = true;
         }
 
+        void UpdateHoldSwitch(float dt)
+        {
+            if (_holdDir == 0 || Gallery.Count < 2) return;
+            _holdElapsed += dt;
+            float threshold = _holdBurst ? 0.1f : 0.22f;
+            if (_holdElapsed < threshold) return;
+
+            _holdElapsed = 0f;
+            _holdBurst = true;
+            _slideElapsed = 0f;
+            if (_holdDir > 0) Gallery.Next(kickDir: 0);
+            else Gallery.Prev(kickDir: 0);
+        }
+
+        public static string FormatKeyGesture(Key key, KeyModifiers mods)
+        {
+            if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift
+                or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin)
+                return null;
+
+            var parts = new List<string>();
+            if (mods.HasFlag(KeyModifiers.Control)) parts.Add("Ctrl");
+            if (mods.HasFlag(KeyModifiers.Shift)) parts.Add("Shift");
+            if (mods.HasFlag(KeyModifiers.Alt)) parts.Add("Alt");
+
+            string kName = key switch
+            {
+                Key.OemComma => ",",
+                Key.OemPeriod => ".",
+                Key.OemQuestion => "/",
+                Key.OemMinus => "-",
+                Key.OemPlus => "=",
+                Key.Back => "Backspace",
+                _ => key.ToString(),
+            };
+            parts.Add(kName);
+            return string.Join("+", parts);
+        }
+
+        void OnKeyUp(object sender, KeyEventArgs e)
+        {
+            if (_holdDir != 0 && e.Key == _holdKey)
+            {
+                _holdDir = 0;
+                _holdBurst = false;
+            }
+        }
+
         void OnKeyDown(object sender, KeyEventArgs e)
         {
-            bool ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
-            bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            if (e.Key == Key.Escape) { HandleEscape(); e.Handled = true; return; }
+            if (_slidePlaying && e.Key == Key.Up) { StepSlideSpeed(-1); e.Handled = true; return; }
+            if (_slidePlaying && e.Key == Key.Down) { StepSlideSpeed(1); e.Handled = true; return; }
 
-            if (ctrl)
+            var gesture = FormatKeyGesture(e.Key, e.KeyModifiers);
+            if (string.IsNullOrEmpty(gesture)) return;
+
+            // 查找匹配当前按键的命令
+            string matched = null;
+            foreach (var def in ShortcutCatalog.All)
             {
-                if (e.Key == Key.O) { _ = shift ? OpenFolderAsync() : OpenImagesAsync(); e.Handled = true; }
-                else if (e.Key == Key.V) { PasteFromClipboard(); e.Handled = true; }
-                else if (e.Key == Key.C && shift && CurrentPath != null) { _ = CopyPathAsync(); e.Handled = true; }
-                else if (e.Key == Key.OemComma) { OpenSettings(); e.Handled = true; }
+                var bind = Settings.GetShortcut(def.Id);
+                if (!string.IsNullOrEmpty(bind) && string.Equals(bind, gesture, StringComparison.OrdinalIgnoreCase))
+                {
+                    matched = def.Id;
+                    break;
+                }
+            }
+
+            // 兼容 PageUp / PageDown 切图
+            if (matched == null && e.KeyModifiers == KeyModifiers.None)
+            {
+                if (e.Key == Key.PageUp) matched = "prev";
+                else if (e.Key == Key.PageDown) matched = "next";
+            }
+            if (matched == null) return;
+
+            // 长按切图防卡死：忽略系统高频重复 KeyDown，交由 0.1s 计时器丝滑连切
+            if (matched is "next" or "prev")
+            {
+                int dir = matched == "next" ? 1 : -1;
+                if (_holdDir == dir && _holdKey == e.Key)
+                {
+                    e.Handled = true;
+                    return;
+                }
+                _holdDir = dir;
+                _holdKey = e.Key;
+                _holdElapsed = 0f;
+                _holdBurst = false;
+                _slideElapsed = 0f;
+                if (dir > 0) Gallery.Next(); else Gallery.Prev();
+                e.Handled = true;
                 return;
             }
 
-            switch (e.Key)
+            e.Handled = true;
+            switch (matched)
             {
-                case Key.Left or Key.PageUp: Gallery.Prev(); _slideElapsed = 0; break;
-                case Key.Right or Key.PageDown: Gallery.Next(); _slideElapsed = 0; break;
-                case Key.Home: if (Gallery.Count > 1) _ = Gallery.ShowAsync(0, -1); break;
-                case Key.End: if (Gallery.Count > 1) _ = Gallery.ShowAsync(Gallery.Count - 1, 1); break;
-                case Key.Space: ToggleSlideshow(); break;
-                case Key.Up when _slidePlaying: StepSlideSpeed(-1); break;
-                case Key.Down when _slidePlaying: StepSlideSpeed(1); break;
-                case Key.S: ToggleFavorite(); break;
-                case Key.R: _ = RotateCurrentAsync(shift ? -1 : 1); break;
-                case Key.Delete: DeleteCurrent(); break;
-                case Key.G: OpenGallery(); break;
-                case Key.F11: ToggleFullscreen(); break;
-                case Key.Escape: HandleEscape(); break;
+                case "first": if (Gallery.Count > 1) _ = Gallery.ShowAsync(0, -1); break;
+                case "last": if (Gallery.Count > 1) _ = Gallery.ShowAsync(Gallery.Count - 1, 1); break;
+                case "slideshow": ToggleSlideshow(); break;
+                case "fullscreen": ToggleFullscreen(); break;
+                case "gallery": OpenGallery(); break;
+                case "favorite": ToggleFavorite(); break;
+                case "rotateRight": _ = RotateCurrentAsync(1); break;
+                case "rotateLeft": _ = RotateCurrentAsync(-1); break;
+                case "flat": Settings.flat = !Settings.flat; OnSettingsChanged(false); break;
+                case "openImages": _ = OpenImagesAsync(); break;
+                case "openFolder": _ = OpenFolderAsync(); break;
+                case "paste": PasteFromClipboard(); break;
+                case "copyPath": _ = CopyPathAsync(); break;
+                case "recycle": DeleteCurrent(); break;
+                case "settings": OpenSettings(); break;
             }
         }
 
@@ -601,9 +707,19 @@ namespace Jelly3D.Desktop.Views
             if (HasImage)
             {
                 bool fav = _albums.IsFavorite(CurrentPath);
+                var albumChildren = _albums.Albums.Select(a =>
+                {
+                    var album = a;
+                    var path = CurrentPath;
+                    return ContextMenuItem.Of(album.Name, () => { _albums.Toggle(album, path); ShowToast($"已更新相册：{album.Name}"); }, _albums.Contains(album, path), path != null);
+                }).ToList();
+                if (albumChildren.Count == 0)
+                    albumChildren.Add(ContextMenuItem.Of("（先在图库中新建相册）", OpenGallery));
+
                 items.AddRange(new[]
                 {
                     ContextMenuItem.Of((fav ? "★ " : "☆ ") + T("favorite") + "\tS", ToggleFavorite, fav, CurrentPath != null),
+                    ContextMenuItem.Sub(T("addToAlbum"), albumChildren),
                     ContextMenuItem.Of(T("rotateRight") + "\tR", () => _ = RotateCurrentAsync(1), enabled: CurrentPath != null),
                     ContextMenuItem.Of(T("rotateLeft") + "\tShift+R", () => _ = RotateCurrentAsync(-1), enabled: CurrentPath != null),
                     ContextMenuItem.Sep(),
@@ -658,9 +774,26 @@ namespace Jelly3D.Desktop.Views
 
         async Task RotateCurrentAsync(int quarterTurns)
         {
-            if (CurrentPath == null) return;
-            int r = _albums.Rotate(CurrentPath, quarterTurns);
-            await Gallery.ReloadCurrentRotationAsync(r);
+            try
+            {
+                var cur = Gallery.Current;
+                if (cur == null) return;
+                int r;
+                if (CurrentPath != null)
+                {
+                    r = _albums.Rotate(CurrentPath, quarterTurns);
+                }
+                else
+                {
+                    r = ((cur.Item.Rotation + quarterTurns) % 4 + 4) % 4;
+                }
+                await Gallery.ReloadCurrentRotationAsync(r);
+            }
+            catch (Exception ex)
+            {
+                AppLog.Error("旋转图片异常：" + ex);
+                ShowToast("旋转失败：" + ex.Message);
+            }
         }
 
         async Task CopyPathAsync()

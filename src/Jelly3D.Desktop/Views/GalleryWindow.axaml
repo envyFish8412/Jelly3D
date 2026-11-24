@@ -2,18 +2,96 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="Jelly3D.Desktop.Views.GalleryWindow"
         Title="Jelly3D · 图库"
-        Width="700" Height="500"
+        Width="980" Height="640"
+        MinWidth="680" MinHeight="460"
         WindowStartupLocation="CenterOwner"
-        Background="#FF14161D">
-  <TabControl x:Name="Tabs" Margin="10">
-    <TabItem Header="当前列表">
-      <ListBox x:Name="CurrentList" Background="Transparent" />
-    </TabItem>
-    <TabItem Header="收藏">
-      <ListBox x:Name="FavList" Background="Transparent" />
-    </TabItem>
-    <TabItem Header="最近">
-      <ListBox x:Name="RecentList" Background="Transparent" />
-    </TabItem>
-  </TabControl>
+        Background="#FF11131A"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="44">
+
+  <Window.Styles>
+    <Style Selector="Button.tab">
+      <Setter Property="Padding" Value="14,7" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="#9CA7BF" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="BorderThickness" Value="0" />
+    </Style>
+    <Style Selector="Button.tab:pointerover">
+      <Setter Property="Background" Value="#1AFFFFFF" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.tab.active">
+      <Setter Property="Background" Value="#FF2563EB" />
+      <Setter Property="Foreground" Value="#FFFFFF" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style Selector="Button.act">
+      <Setter Property="Padding" Value="12,6" />
+      <Setter Property="CornerRadius" Value="8" />
+      <Setter Property="Background" Value="#FF1D2230" />
+      <Setter Property="Foreground" Value="#D8E0F0" />
+      <Setter Property="BorderBrush" Value="#24FFFFFF" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="FontSize" Value="12.5" />
+    </Style>
+    <Style Selector="Button.act:pointerover">
+      <Setter Property="Background" Value="#FF293044" />
+    </Style>
+  </Window.Styles>
+
+  <Grid RowDefinitions="Auto,Auto,*">
+    <!-- 顶部可拖动导航栏 -->
+    <Border x:Name="HeaderBar" Background="#FF0D0F15" BorderBrush="#1AFFFFFF" BorderThickness="0,0,0,1" Padding="18,38,18,12">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <TextBlock Text="图库" FontSize="18" FontWeight="Bold" Foreground="#F4F7FF" VerticalAlignment="Center" Margin="0,0,14,0" />
+          <Button x:Name="TabCurrent" Classes="tab active" Content="当前" />
+          <Button x:Name="TabFavorites" Classes="tab" Content="★ 收藏" />
+          <Button x:Name="TabAlbums" Classes="tab" Content="相册" />
+          <Button x:Name="TabRecent" Classes="tab" Content="最近" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <TextBox x:Name="SearchBox" Width="180" Watermark="搜索文件名..." FontSize="12.5" CornerRadius="8" />
+          <Button x:Name="NewAlbumBtn" Classes="act" Content="+ 新建相册" IsVisible="False" />
+          <Button x:Name="ClearRecentBtn" Classes="act" Content="清空最近" IsVisible="False" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- 排序与新建相册工具条 -->
+    <Border x:Name="SubBar" Grid.Row="1" Background="#FF141720" BorderBrush="#14FFFFFF" BorderThickness="0,0,0,1" Padding="18,8">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel x:Name="SortBar" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <TextBlock Text="排序：" Foreground="#8B96B0" FontSize="12.5" VerticalAlignment="Center" />
+          <ComboBox x:Name="SortBox" Width="130" FontSize="12.5" />
+          <CheckBox x:Name="DescCheck" Content="倒序" FontSize="12.5" Foreground="#C8D1E4" />
+        </StackPanel>
+
+        <!-- 新建相册行（仅点击 + 新建相册时展开） -->
+        <StackPanel x:Name="NewAlbumRow" Orientation="Horizontal" Spacing="8" IsVisible="False">
+          <TextBox x:Name="NewAlbumInput" Width="220" Watermark="输入相册名称..." FontSize="12.5" />
+          <Button x:Name="ConfirmAlbumBtn" Classes="act" Content="创建" Background="#FF2563EB" Foreground="White" />
+          <Button x:Name="CancelAlbumBtn" Classes="act" Content="取消" />
+        </StackPanel>
+
+        <TextBlock x:Name="CountText" Grid.Column="1" Foreground="#7C87A2" FontSize="12" VerticalAlignment="Center" />
+      </Grid>
+    </Border>
+
+    <!-- 缩略图网格区 -->
+    <ScrollViewer x:Name="GridScroll" Grid.Row="2"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto"
+                  AllowAutoHide="False">
+      <Grid Margin="18,16,18,32">
+        <WrapPanel x:Name="TilePanel" Orientation="Horizontal" />
+        <TextBlock x:Name="EmptyText" Text="暂无图片" Foreground="#6C768F" FontSize="15"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,80,0,0" IsVisible="False" />
+      </Grid>
+    </ScrollViewer>
+  </Grid>
 </Window>

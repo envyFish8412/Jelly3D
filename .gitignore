@@ -1,12 +1,14 @@
-# Build outputs
+# .NET build outputs
 bin/
 obj/
-.vs/
-.vscode/
 *.user
 *.suo
+.vs/
+.vscode/
+
+# Large AI model weights (99MB+, download or copy locally)
+assets/models/*.onnx
+
+# Temp / logs
 *.log
 stderr.txt
-
-# Large ONNX models (~99MB, keep outside git history)
-assets/models/*.onnx

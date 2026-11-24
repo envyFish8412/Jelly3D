@@ -59,9 +59,66 @@ namespace Jelly3D
         public bool topmost;
         public int winX = int.MinValue, winY = int.MinValue, winW, winH;
 
+        // 自定义快捷键（键 = 命令 ID，值 = 快捷键字符串如 "Ctrl+O" / "Right"；空字符串 = 已删除）
+        public Dictionary<string, string> shortcuts = new();
+
         [JsonIgnore] public bool showDepth;   // 调试用，不保存
 
+        public string GetShortcut(string id)
+        {
+            if (shortcuts != null && shortcuts.TryGetValue(id, out var custom))
+                return custom ?? "";
+            return ShortcutCatalog.DefaultOf(id);
+        }
+
+        public void SetShortcut(string id, string binding)
+        {
+            shortcuts ??= new Dictionary<string, string>();
+            shortcuts[id] = binding ?? "";
+        }
+
+        public void ResetShortcuts()
+        {
+            shortcuts = new Dictionary<string, string>();
+        }
+
         public AppSettings Clone() => (AppSettings)MemberwiseClone();
+    }
+
+    public sealed class ShortcutDef
+    {
+        public string Id, Label, DefaultKey;
+        public ShortcutDef(string id, string label, string defaultKey) { Id = id; Label = label; DefaultKey = defaultKey; }
+    }
+
+    public static class ShortcutCatalog
+    {
+        public static readonly ShortcutDef[] All =
+        {
+            new("prev",       "上一张（长按 0.1s 连切）", "Left"),
+            new("next",       "下一张（长按 0.1s 连切）", "Right"),
+            new("first",      "跳到第一张",              "Home"),
+            new("last",       "跳到最后一张",            "End"),
+            new("slideshow",  "开始 / 暂停幻灯片",       "Space"),
+            new("fullscreen", "切换全屏",                "F11"),
+            new("gallery",    "打开图库",                "G"),
+            new("favorite",   "收藏 / 取消收藏",         "S"),
+            new("rotateRight","顺时针旋转 90°",          "R"),
+            new("rotateLeft", "逆时针旋转 90°",          "Shift+R"),
+            new("flat",       "切换 2D / 3D",            "F"),
+            new("openImages", "打开图片",                "Ctrl+O"),
+            new("openFolder", "打开文件夹",              "Ctrl+Shift+O"),
+            new("paste",      "粘贴图片 / 文件",         "Ctrl+V"),
+            new("copyPath",   "复制文件路径",            "Ctrl+Shift+C"),
+            new("recycle",    "移至回收站",              "Delete"),
+            new("settings",   "打开设置",                "Ctrl+,"),
+        };
+
+        public static string DefaultOf(string id)
+        {
+            var d = Array.Find(All, x => x.Id == id);
+            return d?.DefaultKey ?? "";
+        }
     }
 
     public sealed class DepthPreset
