@@ -1,0 +1,84 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Jelly3D.Desktop.Views.SettingsWindow"
+        Title="Jelly3D · 设置"
+        Width="440" Height="560"
+        WindowStartupLocation="CenterOwner"
+        Background="#FF16181F">
+  <TabControl Margin="10">
+    <TabItem Header="3D 视差">
+      <ScrollViewer Padding="8">
+        <StackPanel Spacing="10">
+          <TextBlock Text="深度预设" Foreground="#A0A8BE" FontSize="12" />
+          <ComboBox x:Name="DepthPresetBox" HorizontalAlignment="Stretch" />
+
+          <TextBlock x:Name="StrengthLabel" Text="视差强度" FontSize="12" />
+          <Slider x:Name="StrengthSlider" Minimum="0" Maximum="0.16" TickFrequency="0.005" />
+
+          <TextBlock x:Name="ZoomLabel" Text="推拉深度" FontSize="12" />
+          <Slider x:Name="ZoomSlider" Minimum="0" Maximum="0.35" TickFrequency="0.01" />
+
+          <TextBlock x:Name="FocusLabel" Text="焦点平面" FontSize="12" />
+          <Slider x:Name="FocusSlider" Minimum="0" Maximum="1" TickFrequency="0.02" />
+
+          <TextBlock x:Name="ContrastLabel" Text="深度对比度" FontSize="12" />
+          <Slider x:Name="ContrastSlider" Minimum="0" Maximum="1" TickFrequency="0.05" />
+
+          <TextBlock x:Name="BlurLabel" Text="深度柔化" FontSize="12" />
+          <Slider x:Name="BlurSlider" Minimum="0" Maximum="24" TickFrequency="1" />
+
+          <CheckBox x:Name="InvertCheck" Content="反转深度" />
+          <CheckBox x:Name="AutoCheck" Content="视角自动环绕" />
+          <CheckBox x:Name="FlatCheck" Content="关闭 3D（只看原图）" />
+          <CheckBox x:Name="ShowDepthCheck" Content="显示深度图" />
+        </StackPanel>
+      </ScrollViewer>
+    </TabItem>
+
+    <TabItem Header="动画 / 幻灯片">
+      <ScrollViewer Padding="8">
+        <StackPanel Spacing="10">
+          <TextBlock Text="切图果冻预设" Foreground="#A0A8BE" FontSize="12" />
+          <ComboBox x:Name="AnimPresetBox" HorizontalAlignment="Stretch" />
+
+          <TextBlock x:Name="JellyLabel" Text="果冻幅度" FontSize="12" />
+          <Slider x:Name="JellySlider" Minimum="0" Maximum="1.5" />
+
+          <TextBlock x:Name="SmoothLabel" Text="视角跟随速度" FontSize="12" />
+          <Slider x:Name="SmoothSlider" Minimum="0.02" Maximum="0.35" />
+
+          <Separator Margin="0,6" />
+          <TextBlock x:Name="SlideLabel" Text="幻灯片间隔（秒）" FontSize="12" />
+          <Slider x:Name="SlideSlider" Minimum="0.1" Maximum="30" />
+          <CheckBox x:Name="SlideRandomCheck" Content="随机播放" />
+          <CheckBox x:Name="SlideLoopCheck" Content="循环播放" />
+          <CheckBox x:Name="SlideTransCheck" Content="切换时播放果冻弹跳" />
+        </StackPanel>
+      </ScrollViewer>
+    </TabItem>
+
+    <TabItem Header="常规 / 性能">
+      <ScrollViewer Padding="8">
+        <StackPanel Spacing="10">
+          <TextBlock Text="语言" Foreground="#A0A8BE" FontSize="12" />
+          <ComboBox x:Name="LangBox" HorizontalAlignment="Stretch" />
+
+          <CheckBox x:Name="TopmostCheck" Content="窗口置顶" />
+          <CheckBox x:Name="RestoreCheck" Content="启动时恢复上次图片" />
+          <CheckBox x:Name="BgAllCheck" Content="后台预处理整个文件夹深度" />
+
+          <TextBlock Text="AI 后台速度（1 省电 / 2 均衡 / 3 最快）" FontSize="12" />
+          <Slider x:Name="AiSpeedSlider" Minimum="1" Maximum="3" IsSnapToTickEnabled="True" TickFrequency="1" />
+
+          <Separator Margin="0,6" />
+          <TextBlock x:Name="CacheInfoText" Text="磁盘深度缓存：计算中..." Foreground="#A0A8BE" FontSize="12" />
+          <Button x:Name="ClearCacheBtn" Content="清除深度缓存" HorizontalAlignment="Left" />
+
+          <Separator Margin="0,6" />
+          <TextBlock x:Name="AboutText" Text="Jelly3D Native · Avalonia + SkiaSharp + ONNX DirectML"
+                     Foreground="#8A93AA" FontSize="12" TextWrapping="Wrap" />
+        </StackPanel>
+      </ScrollViewer>
+    </TabItem>
+  </TabControl>
+</Window>

@@ -1,0 +1,19 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Jelly3D.Desktop.Views.GalleryWindow"
+        Title="Jelly3D · 图库"
+        Width="700" Height="500"
+        WindowStartupLocation="CenterOwner"
+        Background="#FF14161D">
+  <TabControl x:Name="Tabs" Margin="10">
+    <TabItem Header="当前列表">
+      <ListBox x:Name="CurrentList" Background="Transparent" />
+    </TabItem>
+    <TabItem Header="收藏">
+      <ListBox x:Name="FavList" Background="Transparent" />
+    </TabItem>
+    <TabItem Header="最近">
+      <ListBox x:Name="RecentList" Background="Transparent" />
+    </TabItem>
+  </TabControl>
+</Window>

@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="src/Jelly3D.Core/Jelly3D.Core.csproj" />
+  <Project Path="src/Jelly3D.AI/Jelly3D.AI.csproj" />
+  <Project Path="src/Jelly3D.Platform.Windows/Jelly3D.Platform.Windows.csproj" />
+  <Project Path="src/Jelly3D.Desktop/Jelly3D.Desktop.csproj" />
+</Solution>

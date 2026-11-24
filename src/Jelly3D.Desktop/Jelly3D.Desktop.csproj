@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <RootNamespace>Jelly3D.Desktop</RootNamespace>
+    <AssemblyName>Jelly3D</AssemblyName>
+    <Platforms>AnyCPU</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Jelly3D.Core\Jelly3D.Core.csproj" />
+    <ProjectReference Include="..\Jelly3D.AI\Jelly3D.AI.csproj" />
+    <ProjectReference Include="..\Jelly3D.Platform.Windows\Jelly3D.Platform.Windows.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="11.2.6" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.2.6" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.6" />
+    <PackageReference Include="Avalonia.Skia" Version="11.2.6" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\assets\strings.json" Link="assets\strings.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\assets\models\depth_anything_v2_small.onnx" Link="assets\models\depth_anything_v2_small.onnx" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\assets\models\depth_anything_v2_small.onnx')" />
+  </ItemGroup>
+</Project>

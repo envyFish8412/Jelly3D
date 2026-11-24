@@ -1,0 +1,12 @@
+# Build outputs
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+*.suo
+*.log
+stderr.txt
+
+# Large ONNX models (~99MB, keep outside git history)
+assets/models/*.onnx

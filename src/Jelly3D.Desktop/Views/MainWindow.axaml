@@ -1,0 +1,115 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:r="using:Jelly3D.Desktop.Rendering"
+        x:Class="Jelly3D.Desktop.Views.MainWindow"
+        Title="Jelly3D"
+        Width="520" Height="420"
+        MinWidth="140" MinHeight="140"
+        SystemDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        ExtendClientAreaToDecorationsHint="True"
+        DragDrop.AllowDrop="True">
+
+  <Grid x:Name="RootGrid" Background="Transparent">
+    <!-- 全屏时的深色背景（浮窗模式下保持透明） -->
+    <Border x:Name="FullscreenBg" Background="#FF0D0E12" IsVisible="False" />
+
+    <!-- GPU Skia SkSL 3D 视差画布 -->
+    <r:ParallaxCanvas x:Name="Canvas" IsVisible="False" />
+
+    <!-- 空状态欢迎/拖放卡片 -->
+    <Border x:Name="EmptyCard"
+            Background="#E616181F"
+            BorderBrush="#33FFFFFF"
+            BorderThickness="1"
+            CornerRadius="16"
+            Padding="28"
+            IsVisible="True">
+      <Grid RowDefinitions="Auto,*,Auto">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="Jelly3D" FontSize="18" FontWeight="SemiBold" Foreground="#F0F2F8" VerticalAlignment="Center" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+            <Button x:Name="EmptySettingsBtn" Content="⚙" Width="30" Height="30" Padding="0"
+                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                    Background="#22FFFFFF" Foreground="#E0E4F0" CornerRadius="8" />
+            <Button x:Name="EmptyCloseBtn" Content="✕" Width="30" Height="30" Padding="0"
+                    HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                    Background="#22FFFFFF" Foreground="#E0E4F0" CornerRadius="8" />
+          </StackPanel>
+        </Grid>
+
+        <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="14">
+          <TextBlock x:Name="EmptyHintText"
+                     Text="拖入图片或文件夹 · 右键菜单 · Ctrl+V 粘贴"
+                     Foreground="#B8C0D4" FontSize="14" TextAlignment="Center" TextWrapping="Wrap" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
+            <Button x:Name="OpenImgBtn" Content="打开图片" Padding="16,8" CornerRadius="8"
+                    Background="#FF3B82F6" Foreground="White" FontWeight="Medium" />
+            <Button x:Name="OpenDirBtn" Content="打开文件夹" Padding="16,8" CornerRadius="8"
+                    Background="#26FFFFFF" Foreground="#E8ECF4" />
+          </StackPanel>
+        </StackPanel>
+
+        <TextBlock x:Name="ModelStatusText" Grid.Row="2"
+                   Text="AI 模型准备中..."
+                   Foreground="#7C859B" FontSize="12" HorizontalAlignment="Center" />
+      </Grid>
+    </Border>
+
+    <!-- 悬停浮层：右上角设置/关闭、左右切图箭头、底部全屏工具条 -->
+    <Grid x:Name="HoverOverlay" IsVisible="False" Opacity="0">
+      <Grid.Transitions>
+        <Transitions>
+          <DoubleTransition Property="Opacity" Duration="0:0:0.15" />
+        </Transitions>
+      </Grid.Transitions>
+
+      <!-- 右上角按钮 -->
+      <StackPanel Orientation="Horizontal" Spacing="6"
+                  HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10">
+        <Button x:Name="SettingsBtn" Content="⚙" Width="32" Height="32" Padding="0"
+                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                Background="#9914161D" Foreground="#F0F2F8" CornerRadius="16" BorderBrush="#33FFFFFF" BorderThickness="1" />
+        <Button x:Name="CloseBtn" Content="✕" Width="32" Height="32" Padding="0"
+                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                Background="#9914161D" Foreground="#F0F2F8" CornerRadius="16" BorderBrush="#33FFFFFF" BorderThickness="1" />
+      </StackPanel>
+
+      <!-- 左右切换箭头 -->
+      <Button x:Name="PrevBtn" Content="‹" Width="36" Height="56" FontSize="24" Padding="0"
+              HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0"
+              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+              Background="#8014161D" Foreground="#F0F2F8" CornerRadius="10" IsVisible="False" />
+      <Button x:Name="NextBtn" Content="›" Width="36" Height="56" FontSize="24" Padding="0"
+              HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
+              HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+              Background="#8014161D" Foreground="#F0F2F8" CornerRadius="10" IsVisible="False" />
+
+      <!-- 全屏底部迷你工具条 -->
+      <Border x:Name="FullscreenToolbar" IsVisible="False"
+              HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18"
+              Background="#CC14161D" BorderBrush="#33FFFFFF" BorderThickness="1"
+              CornerRadius="12" Padding="8,5">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Button x:Name="TbPrev" Content="◀" Width="32" Height="30" Padding="0" Background="Transparent" Foreground="#E8ECF4" />
+          <Button x:Name="TbNext" Content="▶" Width="32" Height="30" Padding="0" Background="Transparent" Foreground="#E8ECF4" />
+          <Button x:Name="TbSlide" Content="⏵" Width="32" Height="30" Padding="0" Background="Transparent" Foreground="#E8ECF4" />
+          <Button x:Name="TbFav" Content="☆" Width="32" Height="30" Padding="0" Background="Transparent" Foreground="#E8ECF4" />
+          <Button x:Name="TbRot" Content="↻" Width="32" Height="30" Padding="0" Background="Transparent" Foreground="#E8ECF4" />
+          <Button x:Name="TbGallery" Content="▦" Width="32" Height="30" Padding="0" Background="Transparent" Foreground="#E8ECF4" />
+          <Button x:Name="TbFull" Content="⛶" Width="32" Height="30" Padding="0" Background="Transparent" Foreground="#E8ECF4" />
+          <Button x:Name="TbSettings" Content="⚙" Width="32" Height="30" Padding="0" Background="Transparent" Foreground="#E8ECF4" />
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- 顶部 Toast 提示 -->
+    <Border x:Name="ToastBanner" IsVisible="False" IsHitTestVisible="False"
+            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,14,0,0"
+            Background="#CC14161D" BorderBrush="#33FFFFFF" BorderThickness="1"
+            CornerRadius="10" Padding="12,6">
+      <TextBlock x:Name="ToastText" Foreground="#F2F4F8" FontSize="12.5" />
+    </Border>
+  </Grid>
+</Window>
