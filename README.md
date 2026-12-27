@@ -1,8 +1,10 @@
-<!-- Add docs/demo.gif here -->
+![Jelly3D 3D Depth Parallax Demo](docs/demo.gif)
 
 # Jelly3D
 
 **A native Windows desktop photo viewer that turns ordinary 2D photos into interactive 3D depth-parallax views.**
+
+**[Try the Live Web Demo](https://jelly3d.pages.dev/)** · **[Download Windows Release](https://github.com/envyFish8412/Jelly3D/releases)**
 
 Jelly3D estimates a depth map for each photo with a local AI model, then renders a real-time parallax effect on the GPU: as you move the mouse (or the view shifts), nearer parts of the image move differently from farther ones, giving a flat picture a sense of depth. Everything runs on your own machine. No photo is ever uploaded to a cloud service.
 
