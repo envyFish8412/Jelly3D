@@ -55,19 +55,21 @@ namespace Jelly3D.Desktop.Rendering
                 }
             }
 
+            double dpiScale = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0;
             var fullBounds = new Rect(0, 0, Bounds.Width, Bounds.Height);
             context.Custom(new ParallaxDrawOp(
-                fullBounds, dst, img, DepthImage ?? FlatDepth, _gpuCache,
+                fullBounds, dst, dpiScale, img, DepthImage ?? FlatDepth, _gpuCache,
                 Offset, FocusPlane, Zoom, Pad, Invert ? 1f : 0f, ShowDepth ? 1f : 0f, JellyQ));
         }
 
         sealed class GpuTextureCache
         {
-            SKImage _srcColor, _gpuColor;
+            SKImage _srcColor, _gpuColor, _mipColor;
+            int _mipW, _mipH;
             SKImage _srcDepth, _gpuDepth;
             bool _loggedBackend;
 
-            public (SKImage color, SKImage depth) Resolve(GRContext gr, SKImage color, SKImage depth)
+            public (SKImage color, SKImage depth) Resolve(GRContext gr, SKImage color, SKImage depth, int targetPhysW, int targetPhysH)
             {
                 if (gr == null)
                 {
@@ -77,6 +79,7 @@ namespace Jelly3D.Desktop.Rendering
 
                 if (!ReferenceEquals(_srcColor, color))
                 {
+                    _mipColor?.Dispose(); _mipColor = null; _mipW = _mipH = 0;
                     _gpuColor?.Dispose();
                     _srcColor = color;
                     _gpuColor = color?.ToTextureImage(gr) ?? color;
@@ -85,20 +88,70 @@ namespace Jelly3D.Desktop.Rendering
                 {
                     _gpuDepth?.Dispose();
                     _srcDepth = depth;
-                    _gpuDepth = depth?.ToTextureImage(gr) ?? depth;
+                    // 把 518x518 深度图用双三次滤波平滑放大到 1024x1024 再上传显存，消除大屏视差边缘阶梯锯齿
+                    if (depth != null && depth.Width > 1 && depth.Width < 1024)
+                        _gpuDepth = BuildFilteredMip(gr, depth, 1024, 1024) ?? depth.ToTextureImage(gr) ?? depth;
+                    else
+                        _gpuDepth = depth?.ToTextureImage(gr) ?? depth;
                 }
                 if (!_loggedBackend && _gpuColor != null)
                 {
                     _loggedBackend = true;
                     AppLog.Info($"Skia 渲染后端：GPU 硬件加速 (GRContext), ColorTextureBacked={_gpuColor.IsTextureBacked}, DepthTextureBacked={_gpuDepth?.IsTextureBacked}");
                 }
-                return (_gpuColor ?? color, _gpuDepth ?? depth);
+
+                // 当原图明显大于当前显示物理尺寸时，在 GPU 上用 High 质量（含 Mipmap/双三次滤波）预生成匹配尺寸的纹理，
+                // 彻底消除缩小时的高频摩尔纹/斑点（等价于 Unity tex2Dgrad 的硬件 Mipmap 效果）
+                var activeColor = _gpuColor ?? color;
+                if (activeColor != null && targetPhysW >= 32 && targetPhysH >= 32 &&
+                    (activeColor.Width > targetPhysW * 1.25 || activeColor.Height > targetPhysH * 1.25))
+                {
+                    // 目标尺寸留 15% 余量给视差裁剪，按 64px 阶梯量化避免缩放窗口时频繁重建
+                    int wantW = Math.Min(activeColor.Width, ((int)(targetPhysW * 1.15) + 63) & ~63);
+                    int wantH = Math.Min(activeColor.Height, ((int)(targetPhysH * 1.15) + 63) & ~63);
+                    if (_mipColor == null || Math.Abs(wantW - _mipW) > 64 || Math.Abs(wantH - _mipH) > 64)
+                    {
+                        _mipColor?.Dispose();
+                        // 用 CPU 源图 _srcColor 做高质量降采样，再上传到显存
+                        _mipColor = BuildFilteredMip(gr, _srcColor ?? activeColor, wantW, wantH);
+                        _mipW = wantW;
+                        _mipH = wantH;
+                    }
+                    if (_mipColor != null) activeColor = _mipColor;
+                }
+                else if (_mipColor != null)
+                {
+                    _mipColor.Dispose();
+                    _mipColor = null;
+                    _mipW = _mipH = 0;
+                }
+
+                return (activeColor, _gpuDepth ?? depth);
+            }
+
+            static SKImage BuildFilteredMip(GRContext gr, SKImage src, int w, int h)
+            {
+                try
+                {
+                    // 在独立的栅格 SKSurface 上做 High 质量（双三次/Mipmap）缩图，避免在 Avalonia Lease 中切换 GPU RenderTarget 导致画面丢失
+                    var info = new SKImageInfo(w, h, SKColorType.Bgra8888, SKAlphaType.Premul);
+                    using var surface = SKSurface.Create(info);
+                    if (surface == null) return null;
+                    var c = surface.Canvas;
+                    c.Clear(SKColors.Transparent);
+                    using var paint = new SKPaint { FilterQuality = SKFilterQuality.High, IsAntialias = true };
+                    c.DrawImage(src, new SKRect(0, 0, w, h), paint);
+                    using var cpuSnap = surface.Snapshot();
+                    return cpuSnap?.ToTextureImage(gr) ?? surface.Snapshot();
+                }
+                catch { return null; }
             }
         }
 
         sealed class ParallaxDrawOp : ICustomDrawOperation
         {
             readonly Rect _dst;
+            readonly double _dpiScale;
             readonly SKImage _img, _depth;
             readonly GpuTextureCache _gpuCache;
             readonly Vector2 _off;
@@ -106,11 +159,12 @@ namespace Jelly3D.Desktop.Rendering
 
             public Rect Bounds { get; }
 
-            public ParallaxDrawOp(Rect bounds, Rect dst, SKImage img, SKImage depth, GpuTextureCache gpuCache,
+            public ParallaxDrawOp(Rect bounds, Rect dst, double dpiScale, SKImage img, SKImage depth, GpuTextureCache gpuCache,
                 Vector2 off, float focus, float zoom, float pad, float inv, float show, float q)
             {
                 Bounds = bounds;
                 _dst = dst;
+                _dpiScale = dpiScale;
                 _img = img;
                 _depth = depth;
                 _gpuCache = gpuCache;
@@ -138,8 +192,10 @@ namespace Jelly3D.Desktop.Rendering
                     var canvas = lease.SkCanvas;
                     var effect = ParallaxShader.Effect;
 
+                    int physW = Math.Max(1, (int)Math.Ceiling(_dst.Width * _dpiScale));
+                    int physH = Math.Max(1, (int)Math.Ceiling(_dst.Height * _dpiScale));
                     var depthSrc = (_depth != null && _depth.Handle != IntPtr.Zero) ? _depth : FlatDepth;
-                    var (gpuImg, gpuDepth) = _gpuCache.Resolve(lease.GrContext, _img, depthSrc);
+                    var (gpuImg, gpuDepth) = _gpuCache.Resolve(lease.GrContext, _img, depthSrc, physW, physH);
                     if (gpuImg == null || gpuImg.Handle == IntPtr.Zero) return;
                     if (gpuDepth == null || gpuDepth.Handle == IntPtr.Zero) gpuDepth = FlatDepth;
 

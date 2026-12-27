@@ -49,7 +49,7 @@ half4 main(float2 fragCoord) {
     }
     float2 p = clamp(uv + dir * (0.5 * (ta + tb) - uFocus), float2(0.0), float2(1.0));
 
-    // 最终颜色做四点双线性插值（消除最近邻采样的锯齿/网格斑点）
+    // 最终颜色做四点双线性插值
     float2 fc = p * uImgSize - 0.5;
     float2 f = fract(fc);
     float2 p0 = clamp(floor(fc) + 0.5, float2(0.5), uImgSize - 0.5);
